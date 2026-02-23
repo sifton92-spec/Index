@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Iron Protocol">
+<title>Iron Protocol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #08080F;
+    --surface: rgba(255,255,255,0.025);
+    --border: rgba(255,255,255,0.06);
+    --text: #E0E0EE;
+    --muted: #3A3A5A;
+    --dim: #222233;
+    --A: #FF6B35;
+    --B: #E040FB;
+    --C: #00D4FF;
+    --D: #00E676;
+    --yellow: #FFD600;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-thumb { background: #222; border-radius: 3px; }
+
+  /* ── TYPOGRAPHY ── */
+  .display { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; }
+  .label { font-size: 7px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes dot-pulse {
+    0%, 100% { opacity: .2; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.6); }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes glow-pulse {
+    0%, 100% { box-shadow: 0 0 12px var(--day-glow); }
+    50%       { box-shadow: 0 0 28px var(--day-glow); }
+  }
+
+  /* ── TOP BAR ── */
+  #topbar {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(8,8,15,0.96);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 16px 12px;
+  }
+  #title-row {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    margin-bottom: 12px; gap: 10px;
+  }
+  #app-title {
+    font-size: 28px; letter-spacing: 4px; line-height: 1;
+    color: var(--day-color, var(--A));
+    transition: color 0.3s;
+  }
+  #app-sub { font-size: 7px; color: var(--dim); letter-spacing: 2.5px; margin-top: 3px; }
+
+  /* Week counter */
+  #week-ctrl {
+    display: flex; align-items: center; gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden; flex-shrink: 0;
+  }
+  #week-ctrl button {
+    background: none; border: none; color: #555;
+    font-size: 20px; padding: 6px 13px; cursor: pointer;
+    font-family: 'Space Mono', monospace;
+    transition: color 0.2s;
+  }
+  #week-ctrl button:active { color: var(--day-color, var(--A)); }
+  #week-display {
+    text-align: center; padding: 0 6px; min-width: 54px;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+  #week-num { font-size: 24px; color: var(--day-color, var(--A)); line-height: 1; transition: color 0.3s; }
+  #week-label { font-size: 6px; color: var(--dim); letter-spacing: 2px; }
+
+  /* Day tabs */
+  #day-tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 5px; margin-bottom: 10px;
+  }
+  .day-tab {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 4px;
+    cursor: pointer; text-align: center;
+    transition: all 0.2s; color: var(--muted);
+    -webkit-appearance: none;
+  }
+  .day-tab.active {
+    background: color-mix(in srgb, var(--tab-color) 14%, transparent);
+    border-color: var(--tab-color);
+    color: var(--tab-color);
+  }
+  .day-tab:active { transform: scale(0.97); }
+  .day-tab .tab-day { font-size: 17px; letter-spacing: 1px; }
+  .day-tab .tab-name { font-size: 7px; margin-top: 1px; line-height: 1.3; }
+  .day-tab .tab-sub { font-size: 5.5px; margin-top: 2px; opacity: 0.7; }
+
+  /* Progress bar */
+  #prog-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  #prog-bar-track { height: 2px; background: rgba(255,255,255,0.04); border-radius: 2px; }
+  #prog-bar-fill {
+    height: 100%; border-radius: 2px;
+    background: var(--day-color, var(--A));
+    transition: width 0.4s ease, background 0.3s;
+  }
+
+  /* ── MAIN CONTENT ── */
+  #content { padding: 14px 12px 80px; max-width: 700px; margin: 0 auto; }
+
+  /* ── EXERCISE CARD ── */
+  .ex-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px; margin-bottom: 9px;
+    overflow: hidden;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    animation: fade-up 0.25s ease both;
+  }
+  .ex-card.complete {
+    border-color: color-mix(in srgb, var(--day-color) 50%, transparent);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--day-color) 18%, transparent);
+  }
+
+  /* Card header */
+  .ex-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 13px; gap: 8px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.18);
+    transition: background 0.3s;
+  }
+  .ex-card.complete .ex-header {
+    background: color-mix(in srgb, var(--day-color) 7%, transparent);
+  }
+  .ex-left { display: flex; align-items: center; gap: 9px; }
+  .ex-num {
+    width: 27px; height: 27px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; font-family: 'Barlow Condensed', sans-serif;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    color: #333;
+    transition: all 0.3s;
+  }
+  .ex-card.complete .ex-num {
+    background: var(--day-color);
+    border-color: var(--day-color);
+    color: #000;
+  }
+  .ex-name { font-size: 15px; font-weight: 700; font-family: 'Barlow Condensed', sans-serif; letter-spacing: 0.3px; color: #DDD; }
+  .ex-meta { font-size: 7px; color: #333; letter-spacing: 1.5px; margin-top: 1px; }
+
+  /* Card buttons */
+  .ex-btns { display: flex; gap: 5px; }
+  .btn-hist, .btn-ai {
+    border-radius: 4px; padding: 4px 9px; cursor: pointer;
+    font-size: 7px; letter-spacing: 1.5px; font-family: 'Space Mono', monospace;
+    display: flex; align-items: center; gap: 5px;
+    transition: all 0.2s; -webkit-appearance: none;
+    border: 1px solid;
+  }
+  .btn-hist {
+    background: rgba(255,255,255,0.03);
+    border-color: rgba(255,255,255,0.07);
+    color: #555;
+  }
+  .btn-hist:active { color: var(--day-color); border-color: var(--day-color); }
+  .btn-ai {
+    background: color-mix(in srgb, var(--day-color) 10%, transparent);
+    border-color: color-mix(in srgb, var(--day-color) 40%, transparent);
+    color: var(--day-color);
+  }
+  .btn-ai:disabled { opacity: 0.4; cursor: wait; }
+  .btn-ai:active:not(:disabled) { filter: brightness(1.3); }
+
+  /* History panel */
+  .hist-panel {
+    padding: 10px 13px;
+    background: rgba(0,0,0,0.28);
+    border-bottom: 1px solid var(--border);
+    display: none;
+  }
+  .hist-panel.open { display: block; }
+  .hist-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+  .hist-chip {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 5px; padding: 5px 10px; text-align: center;
+  }
+  .hist-chip-week { font-size: 6px; color: #333; letter-spacing: 2px; }
+  .hist-chip-wt { font-size: 15px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; line-height: 1; color: var(--day-color); }
+  .hist-chip-unit { font-size: 6px; color: #333; }
+
+  /* AI panel */
+  .ai-panel {
+    padding: 10px 13px;
+    border-bottom: 1px solid color-mix(in srgb, var(--day-color) 18%, transparent);
+    background: color-mix(in srgb, var(--day-color) 6%, transparent);
+    display: none;
+  }
+  .ai-panel.open { display: block; }
+  .ai-panel-label { font-size: 7px; letter-spacing: 2px; color: var(--day-color); margin-bottom: 5px; }
+  .ai-panel-text { font-size: 11px; color: #A0A0C0; line-height: 1.75; }
+
+  /* Loading dots */
+  .dots { display: inline-flex; gap: 3px; align-items: center; }
+  .dot {
+    width: 4px; height: 4px; border-radius: 50%;
+    background: var(--day-color);
+    animation: dot-pulse 1.2s ease-in-out infinite;
+  }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+
+  /* Set table */
+  .set-table { padding: 9px 13px; }
+  .set-col-heads {
+    display: grid;
+    grid-template-columns: 24px 1fr 80px 80px 58px 26px;
+    gap: 4px; margin-bottom: 4px;
+  }
+  .set-col-head { font-size: 6px; color: #2A2A3A; letter-spacing: 1.5px; text-align: center; }
+  .set-row {
+    display: grid;
+    grid-template-columns: 24px 1fr 80px 80px 58px 26px;
+    gap: 4px; padding: 3px 1px; border-radius: 5px;
+    margin-bottom: 3px; transition: background 0.2s;
+  }
+  .set-row.done { background: color-mix(in srgb, var(--day-color) 8%, transparent); }
+  .set-num {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; font-family: 'Barlow Condensed', sans-serif;
+    color: #2A2A3A; transition: color 0.2s;
+  }
+  .set-row.done .set-num { color: var(--day-color); }
+  .set-target {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8px; color: #333;
+  }
+  .set-input {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px; color: #DDD;
+    padding: 6px 4px; font-size: 12px;
+    text-align: center; font-family: 'Space Mono', monospace;
+    width: 100%; -webkit-appearance: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .set-row.done .set-input {
+    background: color-mix(in srgb, var(--day-color) 10%, transparent);
+    border-color: color-mix(in srgb, var(--day-color) 30%, transparent);
+  }
+  .set-input:focus { outline: none; border-color: var(--day-color); }
+  .set-vol {
+    background: rgba(255,255,255,0.015);
+    border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 4px; display: flex; align-items: center; justify-content: center;
+    font-size: 9px; color: #444;
+  }
+  .set-check {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; color: #333;
+    transition: all 0.2s; -webkit-appearance: none;
+  }
+  .set-row.done .set-check {
+    background: var(--day-color);
+    border-color: var(--day-color);
+    color: #000;
+  }
+  .set-check:active { transform: scale(0.9); }
+
+  /* ── SCHEDULE CARD ── */
+  #schedule-card {
+    margin-top: 20px; padding: 14px 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  }
+  #sched-grid {
+    display: grid; grid-template-columns: repeat(7,1fr);
+    gap: 4px; margin-top: 8px;
+  }
+  .sched-day {
+    text-align: center; padding: 7px 3px; border-radius: 5px;
+    border: 1px solid rgba(255,255,255,0.04);
+    background: rgba(255,255,255,0.02);
+  }
+  .sched-day.active-sched {
+    border-color: var(--sched-color);
+    background: color-mix(in srgb, var(--sched-color) 12%, transparent);
+  }
+  .sched-day-name { font-size: 6px; color: #333; letter-spacing: 1px; margin-bottom: 2px; }
+  .sched-session { font-size: 12px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; line-height: 1; }
+  .sched-sub { font-size: 5.5px; margin-top: 1px; }
+
+  #how-to { display: grid; grid-template-columns: repeat(2,1fr); gap: 6px; margin-top: 12px; }
+  .how-item { display: flex; gap: 6px; align-items: flex-start; }
+  .how-num { font-size: 12px; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; min-width: 14px; color: var(--day-color); }
+  .how-text { font-size: 7px; color: #333; line-height: 1.5; }
+
+  /* ── INPUT TYPE NUMBER ── */
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+  input[type=number] { -moz-appearance: textfield; }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="title-row">
+    <div>
+      <div class="display" id="app-title">HOME GYM PROTOCOL</div>
+      <div id="app-sub">TWICE WEEKLY · LEGS · GLUTES · SHOULDERS · ARMS</div>
+    </div>
+    <div id="week-ctrl">
+      <button onclick="changeWeek(-1)">−</button>
+      <div id="week-display">
+        <div class="display" id="week-num">W01</div>
+        <div id="week-label">WEEK</div>
+      </div>
+      <button onclick="changeWeek(1)">+</button>
+    </div>
+  </div>
+  <div id="day-tabs"></div>
+  <div id="prog-row">
+    <span class="label" id="prog-left"></span>
+    <span class="label" id="prog-right"></span>
+  </div>
+  <div id="prog-bar-track"><div id="prog-bar-fill" style="width:0%"></div></div>
+</div>
+
+<div id="content"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════
+const PLAN = {
+  "Day A": {
+    label: "Legs & Glutes", sub: "Session 1 · Quad Focus",
+    color: "#FF6B35", glow: "rgba(255,107,53,0.2)",
+    exercises: [
+      { name:"Barbell Back Squat",       equip:"Power Cage + Barbell",  sets:4, reps:"5–6",    wt:135 },
+      { name:"Barbell Romanian Deadlift",equip:"Barbell",               sets:3, reps:"8–10",   wt:115 },
+      { name:"Barbell Hip Thrust",       equip:"Barbell + Bench",       sets:4, reps:"10–12",  wt:95  },
+      { name:"DB Walking Lunge",         equip:"Dumbbells",             sets:3, reps:"10 ea.", wt:30  },
+      { name:"Lying Leg Curl (DB)",      equip:"Dumbbell",              sets:3, reps:"12–15",  wt:25  },
+      { name:"Standing Calf Raise",      equip:"Barbell / Dumbbells",   sets:4, reps:"15–20",  wt:45  },
+    ]
+  },
+  "Day B": {
+    label: "Shoulders & Arms", sub: "Session 1 · Heavy",
+    color: "#E040FB", glow: "rgba(224,64,251,0.2)",
+    exercises: [
+      { name:"Seated Barbell Press",     equip:"Barbell + Bench",       sets:4, reps:"6–8",    wt:75  },
+      { name:"DB Lateral Raise",         equip:"Dumbbells",             sets:4, reps:"12–15",  wt:20  },
+      { name:"DB Rear Delt Row",         equip:"Dumbbells + Bench",     sets:3, reps:"12–15",  wt:25  },
+      { name:"Barbell Curl",             equip:"Barbell",               sets:4, reps:"8–10",   wt:55  },
+      { name:"Incline DB Curl",          equip:"Dumbbells + Bench",     sets:3, reps:"10–12",  wt:25  },
+      { name:"Close-Grip Barbell Press", equip:"Barbell + Bench",       sets:4, reps:"8–10",   wt:85  },
+      { name:"Overhead Tricep Extension",equip:"Dumbbell",              sets:3, reps:"10–12",  wt:35  },
+    ]
+  },
+  "Day C": {
+    label: "Legs & Glutes", sub: "Session 2 · Hinge",
+    color: "#00D4FF", glow: "rgba(0,212,255,0.2)",
+    exercises: [
+      { name:"Hex Bar Deadlift",         equip:"Hex Bar",               sets:4, reps:"5–6",    wt:185 },
+      { name:"Barbell Front Squat",      equip:"Power Cage + Barbell",  sets:3, reps:"8–10",   wt:95  },
+      { name:"DB Bulgarian Split Squat", equip:"Dumbbells + Bench",     sets:3, reps:"10 ea.", wt:35  },
+      { name:"Barbell Glute Bridge",     equip:"Barbell + Floor",       sets:4, reps:"12–15",  wt:115 },
+      { name:"DB Sumo Squat",            equip:"Dumbbell",              sets:3, reps:"12–15",  wt:60  },
+      { name:"Seated Calf Raise (DB)",   equip:"Dumbbell on knee",      sets:4, reps:"15–20",  wt:45  },
+    ]
+  },
+  "Day D": {
+    label: "Shoulders & Arms", sub: "Session 2 · Volume",
+    color: "#00E676", glow: "rgba(0,230,118,0.2)",
+    exercises: [
+      { name:"DB Shoulder Press",        equip:"Dumbbells + Bench",     sets:4, reps:"8–10",   wt:40  },
+      { name:"DB Front Raise",           equip:"Dumbbells",             sets:3, reps:"12",     wt:20  },
+      { name:"Prone DB Rear Delt Row",   equip:"Dumbbells + Bench",     sets:3, reps:"15–20",  wt:20  },
+      { name:"Pull-up / Chin-up",        equip:"Pull-up Bar",           sets:4, reps:"AMRAP",  wt:0   },
+      { name:"Hammer Curl",              equip:"Dumbbells",             sets:3, reps:"12",     wt:35  },
+      { name:"Skull Crusher",            equip:"Barbell / Dumbbell",    sets:4, reps:"10–12",  wt:55  },
+      { name:"Bench Tricep Dips",        equip:"Bench",                 sets:3, reps:"AMRAP",  wt:0   },
+    ]
+  }
+};
+
+const DAYS = Object.keys(PLAN);
+const SCHED = [
+  { day:"MON", session:"Day A", color:"#FF6B35", label:"Legs" },
+  { day:"TUE", session:"REST",  color:"#222",    label:""    },
+  { day:"WED", session:"Day B", color:"#E040FB", label:"Shld/Arms" },
+  { day:"THU", session:"REST",  color:"#222",    label:""    },
+  { day:"FRI", session:"Day C", color:"#00D4FF", label:"Legs" },
+  { day:"SAT", session:"Day D", color:"#00E676", label:"Shld/Arms" },
+  { day:"SUN", session:"REST",  color:"#222",    label:""    },
+];
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let activeDay = localStorage.getItem('activeDay') || 'Day A';
+let week = parseInt(localStorage.getItem('week') || '1');
+let aiAdvice = {};
+
+function lk(day, ex, w, s) { return `log:${day}:${ex}:w${w}:s${s}`; }
+function dk(day, ex, w, s) { return `done:${day}:${ex}:w${w}:s${s}`; }
+
+function getLog(ex, s) {
+  try { return JSON.parse(localStorage.getItem(lk(activeDay, ex, week, s)) || '{}'); }
+  catch { return {}; }
+}
+function setLog(ex, s, field, val) {
+  const k = lk(activeDay, ex, week, s);
+  let cur = {};
+  try { cur = JSON.parse(localStorage.getItem(k) || '{}'); } catch {}
+  cur[field] = val;
+  localStorage.setItem(k, JSON.stringify(cur));
+}
+function getDone(ex, s) { return localStorage.getItem(dk(activeDay, ex, week, s)) === 'true'; }
+function setDone(ex, s, v) { localStorage.setItem(dk(activeDay, ex, week, s), String(v)); }
+
+function saveState() {
+  localStorage.setItem('activeDay', activeDay);
+  localStorage.setItem('week', String(week));
+}
+
+// ═══════════════════════════════════════════════════════
+// THEME
+// ═══════════════════════════════════════════════════════
+function applyTheme() {
+  const color = PLAN[activeDay].color;
+  document.documentElement.style.setProperty('--day-color', color);
+  document.documentElement.style.setProperty('--day-glow', PLAN[activeDay].glow);
+}
+
+// ═══════════════════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════════════════
+function buildHistory(exName, sets) {
+  const pts = [];
+  for (let w = 1; w < week; w++) {
+    const wts = [];
+    for (let s = 0; s < sets; s++) {
+      try {
+        const e = JSON.parse(localStorage.getItem(lk(activeDay, exName, w, s)) || '{}');
+        if (e.wt) wts.push(parseFloat(e.wt));
+      } catch {}
+    }
+    if (wts.length) {
+      const avg = wts.reduce((a,b)=>a+b,0)/wts.length;
+      pts.push({ w, avg: avg.toFixed(1) });
+    }
+  }
+  return pts;
+}
+
+// ═══════════════════════════════════════════════════════
+// AI COACH
+// ═══════════════════════════════════════════════════════
+async function fetchAI(exName, sets, reps, equip) {
+  const hist = buildHistory(exName, sets);
+  const curr = [];
+  for (let s = 0; s < sets; s++) {
+    const e = getLog(exName, s);
+    if (e.wt || e.reps) curr.push(`Set ${s+1}: ${e.wt||'?'}lbs × ${e.reps||'?'}`);
+  }
+  const prompt = `You are an expert strength coach. Give progressive overload advice for this home gym lift.
+
+Exercise: ${exName}
+Equipment: ${equip}
+Target: ${sets} sets × ${reps} reps
+Week ${week} logged: ${curr.length ? curr.join(', ') : 'no data yet'}
+Prior weeks: ${hist.length ? hist.map(h=>`Week ${h.w}: avg ${h.avg}lb`).join(', ') : 'first week'}
+
+Give a 2-3 sentence specific recommendation: exact weight to target next week, whether to add reps or weight first, and one key form cue. Be direct and practical.`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+  const data = await res.json();
+  return data.content?.map(b => b.text||'').join('') || 'Could not load advice.';
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════
+function renderTabs() {
+  const container = document.getElementById('day-tabs');
+  container.innerHTML = '';
+  DAYS.forEach(d => {
+    const di = PLAN[d];
+    const btn = document.createElement('button');
+    btn.className = 'day-tab' + (d === activeDay ? ' active' : '');
+    btn.style.setProperty('--tab-color', di.color);
+    btn.innerHTML = `
+      <div class="display tab-day">${d}</div>
+      <div class="tab-name">${di.label.toUpperCase()}</div>
+      <div class="tab-sub">${di.sub.split('·')[1]?.trim().toUpperCase() || ''}</div>
+    `;
+    btn.onclick = () => { activeDay = d; saveState(); render(); };
+    container.appendChild(btn);
+  });
+}
+
+function renderProgress() {
+  const day = PLAN[activeDay];
+  const total = day.exercises.reduce((a,e)=>a+e.sets,0);
+  let done = 0;
+  day.exercises.forEach(e => {
+    for (let s=0; s<e.sets; s++) if (getDone(e.name,s)) done++;
+  });
+  const pct = total ? Math.round(done/total*100) : 0;
+  document.getElementById('prog-left').textContent = `${activeDay} — ${day.sub.toUpperCase()}`;
+  document.getElementById('prog-right').textContent = `${done}/${total} SETS · ${pct}%`;
+  document.getElementById('prog-bar-fill').style.width = pct + '%';
+}
+
+function renderWeek() {
+  document.getElementById('week-num').textContent = 'W' + String(week).padStart(2,'0');
+}
+
+function renderContent() {
+  const day = PLAN[activeDay];
+  const container = document.getElementById('content');
+  container.innerHTML = '';
+
+  day.exercises.forEach((ex, ei) => {
+    const hist = buildHistory(ex.name, ex.sets);
+    let doneCt = 0;
+    for (let s=0; s<ex.sets; s++) if (getDone(ex.name,s)) doneCt++;
+    const complete = doneCt === ex.sets;
+    const advKey = `${activeDay}|${ex.name}|${week}`;
+    const savedAdvice = aiAdvice[advKey];
+
+    const card = document.createElement('div');
+    card.className = 'ex-card' + (complete ? ' complete' : '');
+    card.style.animationDelay = (ei * 0.04) + 's';
+    card.id = `card-${ei}`;
+
+    // Sets HTML
+    let setsHtml = `
+      <div class="set-table">
+        <div class="set-col-heads">
+          <div class="set-col-head">SET</div>
+          <div class="set-col-head">TARGET</div>
+          <div class="set-col-head">WEIGHT</div>
+          <div class="set-col-head">REPS</div>
+          <div class="set-col-head">VOL</div>
+          <div class="set-col-head">✓</div>
+        </div>`;
+    for (let si=0; si<ex.sets; si++) {
+      const entry = getLog(ex.name, si);
+      const isDone = getDone(ex.name, si);
+      const vol = (entry.wt && entry.reps && !isNaN(entry.wt) && !isNaN(entry.reps))
+        ? (parseFloat(entry.wt)*parseFloat(entry.reps)).toFixed(0) : '';
+      setsHtml += `
+        <div class="set-row${isDone ? ' done' : ''}" id="row-${ei}-${si}">
+          <div class="set-num">${si+1}</div>
+          <div class="set-target">${ex.reps}</div>
+          <input class="set-input" type="number" inputmode="decimal" placeholder="${ex.wt||'bw'}"
+            value="${entry.wt||''}"
+            oninput="onInput(${ei},${si},'wt',this.value)">
+          <input class="set-input" type="number" inputmode="decimal" placeholder="reps"
+            value="${entry.reps||''}"
+            oninput="onInput(${ei},${si},'reps',this.value)">
+          <div class="set-vol" id="vol-${ei}-${si}">${vol}</div>
+          <button class="set-check" onclick="toggleDone(${ei},${si})">${isDone?'✓':''}</button>
+        </div>`;
+    }
+    setsHtml += `</div>`;
+
+    // History chips
+    const histHtml = hist.length > 0 ? `
+      <div class="hist-panel" id="hist-${ei}">
+        <div class="label">WEIGHT HISTORY — AVG PER WEEK</div>
+        <div class="hist-chips">
+          ${hist.map(h=>`
+            <div class="hist-chip" style="--day-color:${day.color}">
+              <div class="hist-chip-week">WK ${h.w}</div>
+              <div class="hist-chip-wt">${h.avg}</div>
+              <div class="hist-chip-unit">lbs</div>
+            </div>`).join('')}
+        </div>
+      </div>` : '';
+
+    // AI panel
+    const aiHtml = `
+      <div class="ai-panel" id="ai-${ei}" style="--day-color:${day.color}" ${savedAdvice?'class="ai-panel open"':''}>
+        ${savedAdvice ? `
+          <div class="ai-panel-label" style="color:${day.color}">⚡ AI COACH SAYS</div>
+          <div class="ai-panel-text">${savedAdvice}</div>
+        ` : ''}
+      </div>`;
+
+    card.innerHTML = `
+      <div class="ex-header">
+        <div class="ex-left">
+          <div class="ex-num">${complete?'✓':ei+1}</div>
+          <div>
+            <div class="ex-name">${ex.name}</div>
+            <div class="ex-meta">${ex.equip.toUpperCase()} · ${ex.sets}×${ex.reps} · ${doneCt}/${ex.sets} DONE</div>
+          </div>
+        </div>
+        <div class="ex-btns">
+          ${hist.length > 0 ? `<button class="btn-hist" onclick="toggleHist(${ei})">HISTORY</button>` : ''}
+          <button class="btn-ai" id="aibtn-${ei}" onclick="triggerAI(${ei})">⚡ AI COACH</button>
+        </div>
+      </div>
+      ${histHtml}
+      <div class="ai-panel${savedAdvice?' open':''}" id="ai-${ei}" style="--day-color:${day.color}">
+        ${savedAdvice ? `
+          <div class="ai-panel-label" style="color:${day.color}">⚡ AI COACH SAYS</div>
+          <div class="ai-panel-text">${savedAdvice}</div>` : ''}
+      </div>
+      ${setsHtml}
+    `;
+
+    container.appendChild(card);
+  });
+
+  // Schedule card
+  const sched = document.createElement('div');
+  sched.id = 'schedule-card';
+  sched.innerHTML = `
+    <div class="label">RECOMMENDED WEEKLY SCHEDULE</div>
+    <div id="sched-grid">
+      ${SCHED.map(s => `
+        <div class="sched-day ${s.session!=='REST'?'active-sched':''}" style="--sched-color:${s.color}">
+          <div class="sched-day-name">${s.day}</div>
+          <div class="sched-session display" style="color:${s.session==='REST'?'#333':s.color}">${s.session}</div>
+          ${s.label ? `<div class="sched-sub" style="color:${s.color}88">${s.label}</div>` : ''}
+        </div>`).join('')}
+    </div>
+    <div id="how-to">
+      ${[
+        ['01','Log weight + reps every set'],
+        ['02','Tap ✓ when each set is done'],
+        ['03','⚡ AI COACH for next-week targets'],
+        ['04','Advance week after each session'],
+        ['05','A+C = legs 2x/week'],
+        ['06','B+D = shoulders+arms 2x/week'],
+      ].map(([n,t])=>`
+        <div class="how-item">
+          <span class="how-num display" style="color:${day.color}">${n}</span>
+          <span class="how-text">${t}</span>
+        </div>`).join('')}
+    </div>
+  `;
+  container.appendChild(sched);
+}
+
+function render() {
+  applyTheme();
+  renderTabs();
+  renderWeek();
+  renderProgress();
+  renderContent();
+}
+
+// ═══════════════════════════════════════════════════════
+// INTERACTIONS
+// ═══════════════════════════════════════════════════════
+function changeWeek(delta) {
+  week = Math.max(1, week + delta);
+  saveState();
+  render();
+}
+
+function onInput(ei, si, field, val) {
+  const day = PLAN[activeDay];
+  const ex = day.exercises[ei];
+  setLog(ex.name, si, field, val);
+
+  // Update volume cell
+  const entry = getLog(ex.name, si);
+  const vol = (entry.wt && entry.reps && !isNaN(entry.wt) && !isNaN(entry.reps))
+    ? (parseFloat(entry.wt)*parseFloat(entry.reps)).toFixed(0) : '';
+  const volEl = document.getElementById(`vol-${ei}-${si}`);
+  if (volEl) volEl.textContent = vol;
+
+  renderProgress();
+}
+
+function toggleDone(ei, si) {
+  const ex = PLAN[activeDay].exercises[ei];
+  const cur = getDone(ex.name, si);
+  setDone(ex.name, si, !cur);
+
+  // Update row style
+  const row = document.getElementById(`row-${ei}-${si}`);
+  if (row) {
+    row.classList.toggle('done', !cur);
+    row.querySelector('.set-check').textContent = !cur ? '✓' : '';
+    row.querySelector('.set-num').style.color = !cur ? 'var(--day-color)' : '#2A2A3A';
+  }
+
+  // Update exercise meta
+  const exEl = document.getElementById(`card-${ei}`);
+  if (exEl) {
+    let doneCt = 0;
+    for (let s=0; s<ex.sets; s++) if (getDone(ex.name,s)) doneCt++;
+    const complete = doneCt === ex.sets;
+    exEl.classList.toggle('complete', complete);
+    const numEl = exEl.querySelector('.ex-num');
+    if (numEl) numEl.textContent = complete ? '✓' : ei+1;
+    const metaEl = exEl.querySelector('.ex-meta');
+    if (metaEl) metaEl.innerHTML = metaEl.innerHTML.replace(/\d+\/\d+ DONE/, `${doneCt}/${ex.sets} DONE`);
+  }
+
+  renderProgress();
+}
+
+function toggleHist(ei) {
+  const panel = document.getElementById(`hist-${ei}`);
+  if (panel) panel.classList.toggle('open');
+}
+
+async function triggerAI(ei) {
+  const ex = PLAN[activeDay].exercises[ei];
+  const btn = document.getElementById(`aibtn-${ei}`);
+  const panel = document.getElementById(`ai-${ei}`);
+  const color = PLAN[activeDay].color;
+
+  btn.disabled = true;
+  btn.innerHTML = `<span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span> THINKING`;
+
+  panel.classList.add('open');
+  panel.style.setProperty('--day-color', color);
+  panel.innerHTML = `
+    <div class="ai-panel-label" style="color:${color}">⚡ AI COACH</div>
+    <div class="ai-panel-text">
+      <span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>
+      <span style="color:#333;margin-left:8px">Analyzing your performance...</span>
+    </div>`;
+
+  try {
+    const text = await fetchAI(ex.name, ex.sets, ex.reps, ex.equip);
+    const advKey = `${activeDay}|${ex.name}|${week}`;
+    aiAdvice[advKey] = text;
+    panel.innerHTML = `
+      <div class="ai-panel-label" style="color:${color}">⚡ AI COACH SAYS</div>
+      <div class="ai-panel-text">${text}</div>`;
+  } catch(e) {
+    panel.innerHTML = `
+      <div class="ai-panel-label" style="color:${color}">⚡ AI COACH</div>
+      <div class="ai-panel-text" style="color:#555">Connection error — check your network and try again.</div>`;
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '⚡ AI COACH';
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+render();
+</script>
+</body>
+</html>
